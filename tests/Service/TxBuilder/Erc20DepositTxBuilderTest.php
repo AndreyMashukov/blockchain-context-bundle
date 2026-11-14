@@ -19,6 +19,8 @@ final class Erc20DepositTxBuilderTest extends TestCase
 {
     private const array APPROVE = ['to' => '0xtoken', 'data' => '0xapprove', 'value' => '0x0', 'chainId' => '0x1'];
 
+    private const array RESET = ['to' => '0xtoken', 'data' => '0xreset', 'value' => '0x0', 'chainId' => '0x1'];
+
     private const array DEPOSIT = ['to' => '0xvault', 'data' => '0xdeposit', 'value' => '0x0', 'chainId' => '0x1'];
 
     public function testSupportsUsdtErc20Only(): void
@@ -55,6 +57,30 @@ final class Erc20DepositTxBuilderTest extends TestCase
         self::assertSame(self::APPROVE, $step->tx);
     }
 
+    public function testNextStepResetsANonZeroAllowanceBeforeApproving(): void
+    {
+        $step = (new Erc20DepositTxBuilder($this->encoder(balance: true, allowance: false, zero: false)))->nextStep($this->order(), $this->signer());
+
+        self::assertSame('evm-approve-reset', $step->kind);
+        self::assertSame('Reset USDT spending allowance', $step->buttonLabel);
+        self::assertSame(self::RESET, $step->tx);
+    }
+
+    public function testNextStepApprovesOnceTheAllowanceIsZero(): void
+    {
+        $step = (new Erc20DepositTxBuilder($this->encoder(balance: true, allowance: false, zero: true)))->nextStep($this->order(), $this->signer());
+
+        self::assertSame('evm-approve', $step->kind);
+        self::assertSame('Approve 100 USDT spending', $step->buttonLabel);
+    }
+
+    public function testNextStepDepositsWithoutResetWhenAllowanceCoversTheAmount(): void
+    {
+        $step = (new Erc20DepositTxBuilder($this->encoder(balance: true, allowance: true, zero: false)))->nextStep($this->order(), $this->signer());
+
+        self::assertSame('evm-deposit-erc20', $step->kind);
+    }
+
     public function testNextStepThrowsWhenSignerBalanceInsufficient(): void
     {
         $builder = new Erc20DepositTxBuilder($this->encoder(balance: false, allowance: true));
@@ -65,13 +91,15 @@ final class Erc20DepositTxBuilderTest extends TestCase
         $builder->nextStep($this->order(), $this->signer());
     }
 
-    private function encoder(bool $balance, bool $allowance): DepositEncoderInterface&Stub
+    private function encoder(bool $balance, bool $allowance, bool $zero = true): DepositEncoderInterface&Stub
     {
         $encoder = $this->createStub(DepositEncoderInterface::class);
         $encoder->method('erc20Approve')->willReturn(self::APPROVE);
         $encoder->method('erc20Deposit')->willReturn(self::DEPOSIT);
         $encoder->method('signerHasSufficientBalance')->willReturn($balance);
         $encoder->method('allowanceSatisfied')->willReturn($allowance);
+        $encoder->method('erc20ApproveReset')->willReturn(self::RESET);
+        $encoder->method('allowanceIsZero')->willReturn($zero);
 
         return $encoder;
     }

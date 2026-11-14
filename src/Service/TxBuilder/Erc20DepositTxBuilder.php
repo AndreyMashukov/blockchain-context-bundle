@@ -45,6 +45,15 @@ final readonly class Erc20DepositTxBuilder implements DepositTxBuilderInterface
             );
         }
 
+        if (!$this->encoder->allowanceIsZero($order, $vault, $signer)) {
+            return new DepositTxStep(
+                kind: 'evm-approve-reset',
+                buttonLabel: 'Reset USDT spending allowance',
+                tx: $this->encoder->erc20ApproveReset($order, $vault),
+                done: false,
+            );
+        }
+
         return new DepositTxStep(
             kind: 'evm-approve',
             buttonLabel: sprintf('Approve %s USDT spending', $fromAmount),
