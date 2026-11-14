@@ -9,6 +9,8 @@ use Amashukov\BlockchainContextBundle\Service\Bitcoin\BitcoinRpcClient;
 use Amashukov\BlockchainContextBundle\Service\Finality\ConfirmationCounterRegistry;
 use Amashukov\BlockchainContextBundle\Service\PrivKeyEncrypter;
 use Amashukov\BlockchainContextBundle\Service\SignatureVerifier;
+use Amashukov\BlockchainContextBundle\Service\TxBuilder\AllowanceResettingErc20DepositTxBuilder;
+use Amashukov\BlockchainContextBundle\Service\TxBuilder\Erc20DepositTxBuilder;
 use Amashukov\BlockchainContextBundle\Service\TxBuilder\DepositTxBuilderChain;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Argument\TaggedIteratorArgument;
@@ -126,6 +128,17 @@ final class BlockchainContextExtensionTest extends TestCase
         self::assertTrue($container->hasDefinition(SignatureVerifier::class));
         self::assertTrue($container->hasDefinition(PrivKeyEncrypter::class));
         self::assertTrue($container->hasDefinition(BitcoinRpcClient::class));
+    }
+
+    public function testTheAllowanceResettingBuilderIsLeftToTheHost(): void
+    {
+        $container = $this->load();
+
+        $decorator = $container->getDefinition(AllowanceResettingErc20DepositTxBuilder::class);
+
+        self::assertFalse($container->getDefinition(Erc20DepositTxBuilder::class)->isAbstract());
+        self::assertTrue($decorator->hasTag('container.excluded'));
+        self::assertTrue($decorator->isAbstract());
     }
 
     public function testPrivKeyEncrypterMasterKeyBoundToConfigParameter(): void
