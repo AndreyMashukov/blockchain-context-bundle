@@ -22,8 +22,8 @@ final readonly class BitcoinAddressInfo
     {
         return new self(
             BitcoinRpcValue::bool($row, 'isvalid'),
-            is_bool($row['ismine'] ?? null) ? $row['ismine'] : false,
-            is_bool($row['iswatchonly'] ?? null) ? $row['iswatchonly'] : false,
+            is_bool($row['ismine'] ?? null) && $row['ismine'],
+            is_bool($row['iswatchonly'] ?? null) && $row['iswatchonly'],
             BitcoinRpcValue::nullableString($row, 'scriptPubKey'),
             BitcoinRpcValue::nullableString($row, 'desc'),
         );
